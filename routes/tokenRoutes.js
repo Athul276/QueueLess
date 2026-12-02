@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  getPublicQueue,
   generateToken,
   getMyTokens,
   getTokenLiveStatus,
@@ -14,6 +15,7 @@ const {
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
 // Public/User status
+router.get('/queue', getPublicQueue);
 router.get('/live-status/:id', getTokenLiveStatus);
 
 // Authenticated User routes

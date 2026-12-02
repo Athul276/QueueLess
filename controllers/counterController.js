@@ -113,6 +113,10 @@ exports.updateCounter = async (req, res) => {
       });
     }
 
+    if (counter.currentServingToken &&
+        ((service && service !== String(counter.service)) || (status && status !== 'BUSY'))) {
+      return res.status(400).json({ success: false, message: 'Finish the current token before reassigning or disabling this counter.' });
+    }
     if (counterName) counter.counterName = counterName.trim();
     if (service) {
       const serviceExists = await Service.findById(service);
@@ -155,6 +159,9 @@ exports.deleteCounter = async (req, res) => {
       });
     }
 
+    if (counter.currentServingToken) {
+      return res.status(400).json({ success: false, message: 'Finish the current token before deleting this counter.' });
+    }
     await Counter.findByIdAndDelete(req.params.id);
 
     res.status(200).json({

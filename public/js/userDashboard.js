@@ -375,7 +375,7 @@ async function renderQueueTracker(userActiveToken) {
   if (!trackerContainer || !userActiveToken) return;
 
   try {
-    const res = await fetch(`/api/tokens/admin/monitoring?serviceId=${userActiveToken.service._id}`);
+    const res = await fetch(`/api/tokens/queue?serviceId=${userActiveToken.service._id}`);
     const data = await res.json();
 
     if (!data.success || !data.activeQueue) return;

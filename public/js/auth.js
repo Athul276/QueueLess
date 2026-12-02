@@ -9,7 +9,12 @@ const Auth = {
 
   getUser() {
     const userStr = localStorage.getItem('queueless_user');
-    return userStr ? JSON.parse(userStr) : null;
+    try {
+      return userStr ? JSON.parse(userStr) : null;
+    } catch {
+      this.clearSession();
+      return null;
+    }
   },
 
   setSession(token, user) {

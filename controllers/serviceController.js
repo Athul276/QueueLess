@@ -26,7 +26,7 @@ exports.getServices = async (req, res) => {
           ...svc.toObject(),
           waitingCount,
           currentServingToken: currentServing ? currentServing.tokenNumber : 'None',
-          requireAccessCode: !!svc.accessCode,
+          requireAccessCode: svc.requireAccessCode && !!svc.accessCode,
           accessCode: svc.accessCode || '',
         };
       })

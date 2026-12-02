@@ -165,7 +165,7 @@
       try {
         const [countersRes, monitorRes] = await Promise.all([
           fetch('/api/counters'),
-          fetch('/api/tokens/admin/monitoring')
+          fetch('/api/tokens/queue')
         ]);
 
         const countersData = await countersRes.json();

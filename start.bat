@@ -1,6 +1,7 @@
 @echo off
+cd /d "%~dp0"
 echo ======================================================
 echo Starting QueueLess Digital Queue Management System...
 echo ======================================================
-npm start
+call npm start
 pause

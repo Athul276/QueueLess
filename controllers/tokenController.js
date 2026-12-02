@@ -1,6 +1,24 @@
 const Token = require('../models/Token');
 const Service = require('../models/Service');
 const Counter = require('../models/Counter');
+const mongoose = require('mongoose');
+
+// Public boards only need queue numbers, never user identities or history.
+exports.getPublicQueue = async (req, res) => {
+  const { serviceId } = req.query;
+  if (serviceId && !mongoose.isObjectIdOrHexString(serviceId)) {
+    return res.status(400).json({ success: false, message: 'Invalid service ID' });
+  }
+  const activeQueue = await Token.find({
+    ...(serviceId ? { service: serviceId } : {}),
+    status: { $in: ['CALLED', 'WAITING'] },
+  })
+    .select('tokenNumber status service counter sequenceNumber')
+    .populate('service', 'serviceName code')
+    .populate('counter', 'counterName')
+    .sort({ status: 1, sequenceNumber: 1 });
+  res.json({ success: true, activeQueue });
+};
 
 // Helper to format token number, e.g. code "A" + 1 -> "A001"
 const formatTokenNumber = (code, seq) => {
@@ -135,7 +153,7 @@ exports.getMyTokens = async (req, res) => {
           waitingAhead = await Token.countDocuments({
             service: tok.service._id,
             status: 'WAITING',
-            createdAt: { $lt: tok.createdAt },
+            sequenceNumber: { $lt: tok.sequenceNumber },
           });
           position = waitingAhead + 1;
         }
@@ -208,7 +226,7 @@ exports.getTokenLiveStatus = async (req, res) => {
       waitingAhead = await Token.countDocuments({
         service: token.service._id,
         status: 'WAITING',
-        createdAt: { $lt: token.createdAt },
+        sequenceNumber: { $lt: token.sequenceNumber },
       });
       position = waitingAhead + 1;
     }
@@ -263,6 +281,10 @@ exports.callNextToken = async (req, res) => {
         });
       }
 
+      if (counter.status === 'INACTIVE' || !counter.service || counter.service.status !== 'ACTIVE') {
+        return res.status(400).json({ success: false, message: 'Select an active counter with an active service.' });
+      }
+
       // If counter service is missing or unlinked, assign an active service
       if (!counter.service) {
         const fallbackSvc = await Service.findOne({ status: 'ACTIVE' });
@@ -291,6 +313,9 @@ exports.callNextToken = async (req, res) => {
           success: false,
           message: `Token ${nextToken.tokenNumber} is already ${nextToken.status}. Only WAITING tokens can be called.`,
         });
+      }
+      if (counter && String(nextToken.service) !== String(targetServiceId)) {
+        return res.status(400).json({ success: false, message: 'This token belongs to a different counter department.' });
       }
       targetServiceId = nextToken.service;
     }
@@ -378,6 +403,9 @@ exports.skipToken = async (req, res) => {
       });
     }
 
+    if (!['WAITING', 'CALLED'].includes(token.status)) {
+      return res.status(400).json({ success: false, message: 'Only active tokens can be skipped.' });
+    }
     token.status = 'SKIPPED';
     await token.save();
 
@@ -421,6 +449,9 @@ exports.cancelToken = async (req, res) => {
       });
     }
 
+    if (!['WAITING', 'CALLED'].includes(token.status)) {
+      return res.status(400).json({ success: false, message: 'Only active tokens can be cancelled.' });
+    }
     token.status = 'CANCELLED';
     await token.save();
 
@@ -456,6 +487,9 @@ exports.completeToken = async (req, res) => {
       });
     }
 
+    if (token.status !== 'CALLED') {
+      return res.status(400).json({ success: false, message: 'Only called tokens can be completed.' });
+    }
     token.status = 'COMPLETED';
     token.completedAt = new Date();
     await token.save();
