@@ -12,12 +12,15 @@ const connectDB = async () => {
     };
 
     try {
-      console.log(`📡 Connecting to MongoDB at ${mongoUri}...`);
+      console.log('📡 Connecting to MongoDB...');
       const conn = await mongoose.connect(mongoUri, connOptions);
       console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
       return conn;
     } catch (localErr) {
-      console.warn(`⚠️ Could not connect to local/configured MongoDB (${localErr.message}).`);
+      if (process.env.VERCEL) {
+        throw new Error('Unable to connect to MongoDB. Check MONGO_URI credentials and Atlas network access.');
+      }
+      console.warn('⚠️ Could not connect to local/configured MongoDB.');
       console.log(`🚀 Starting high-performance embedded MongoDB engine for seamless execution...`);
       
       const { MongoMemoryServer } = require('mongodb-memory-server');
