@@ -3,16 +3,30 @@ const Service = require('../models/Service');
 const Counter = require('../models/Counter');
 const Token = require('../models/Token');
 
+// Unique keys make this safe when several Vercel instances start together.
+const ensureDocument = async (Model, filter, data) => {
+  const existing = await Model.findOne(filter);
+  if (existing) return existing;
+  try {
+    return await Model.create(data);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const winner = await Model.findOne(filter);
+    if (!winner) throw error;
+    return winner;
+  }
+};
+
 const seedData = async () => {
   try {
-    const userCount = await User.countDocuments();
+    await Promise.all([User.init(), Service.init(), Counter.init()]);
     let admin, userAthul, userPriya, userRahul;
 
-    if (userCount === 0) {
+    {
       console.log('🌱 Seeding initial QueueLess users...');
 
       // 1. Create Admin & Demo User
-      admin = await User.create({
+      admin = await ensureDocument(User, { email: 'admin@queueless.com' }, {
         name: 'System Admin',
         email: 'admin@queueless.com',
         password: 'admin123',
@@ -20,31 +34,26 @@ const seedData = async () => {
         officeAccessCode: 'MACE-OFFICE-2026',
       });
 
-      userAthul = await User.create({
+      userAthul = await ensureDocument(User, { email: 'athul@example.com' }, {
         name: 'Athul',
         email: 'athul@example.com',
         password: 'user123',
         role: 'user',
       });
 
-      userPriya = await User.create({
+      userPriya = await ensureDocument(User, { email: 'priya@example.com' }, {
         name: 'Priya Sharma',
         email: 'priya@example.com',
         password: 'user123',
         role: 'user',
       });
 
-      userRahul = await User.create({
+      userRahul = await ensureDocument(User, { email: 'rahul@example.com' }, {
         name: 'Rahul Nair',
         email: 'rahul@example.com',
         password: 'user123',
         role: 'user',
       });
-    } else {
-      admin = await User.findOne({ role: 'admin' });
-      userAthul = await User.findOne({ email: 'athul@example.com' }) || admin;
-      userPriya = await User.findOne({ email: 'priya@example.com' }) || admin;
-      userRahul = await User.findOne({ email: 'rahul@example.com' }) || admin;
     }
 
     // 2. Ensure Default Services with College Access Keys exist
@@ -90,7 +99,7 @@ const seedData = async () => {
     for (const def of defaultServices) {
       const exists = await Service.findOne({ $or: [{ code: def.code }, { serviceName: def.serviceName }] });
       if (!exists) {
-        await Service.create(def);
+        await ensureDocument(Service, { serviceName: def.serviceName }, def);
       }
     }
 
@@ -106,7 +115,8 @@ const seedData = async () => {
       const targetSvc = allCurrentServices[i % allCurrentServices.length];
 
       if (!cnt) {
-        cnt = await Counter.create({
+        if (!targetSvc) continue;
+        cnt = await ensureDocument(Counter, { counterName: name }, {
           counterName: name,
           service: targetSvc ? targetSvc._id : null,
           status: 'ACTIVE',
@@ -129,7 +139,7 @@ const seedData = async () => {
 
     // 4. Create Initial Tokens if none exist
     const tokenCount = await Token.countDocuments();
-    if (tokenCount === 0 && userAthul && serviceOffice && counter1) {
+    if (!process.env.VERCEL && tokenCount === 0 && userAthul && serviceOffice && counter1) {
       // Completed history tokens
       await Token.create({
         tokenNumber: 'A015',
@@ -202,6 +212,7 @@ const seedData = async () => {
     console.log('✅ System Database Initialized & Services Configured Successfully!');
   } catch (error) {
     console.error('Seed data error:', error);
+    throw error;
   }
 };
 

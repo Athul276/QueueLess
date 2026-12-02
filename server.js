@@ -9,6 +9,28 @@ const seedData = require('./config/seed');
 dotenv.config();
 
 const app = express();
+let initialization;
+const initialize = () => {
+  if (!initialization) {
+    initialization = (async () => {
+      await connectDB();
+      await seedData();
+    })().catch(error => {
+      initialization = null;
+      throw error;
+    });
+  }
+  return initialization;
+};
+
+app.use(async (req, res, next) => {
+  try {
+    await initialize();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Body Parser Middleware
 app.use(express.json());
@@ -71,8 +93,7 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
-    await connectDB();
-    await seedData();
+    await initialize();
 
     app.listen(PORT, () => {
       console.log(`\n======================================================`);
@@ -88,4 +109,5 @@ const startServer = async () => {
   }
 };
 
-startServer();
+module.exports = app;
+if (require.main === module && !process.env.VERCEL) startServer();
